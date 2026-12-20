@@ -49,7 +49,7 @@ def verificar(t, click, save, login, ready, root, screenshot=False):
     field('number','1234')
     advance()
     assert 'DDD' in t.inner_text('#gerr')
-    field('number','(11) 99999-9999')
+    field('number',f'({TELEFONE_TESTE[2:4]}) {TELEFONE_TESTE[4:9]}-{TELEFONE_TESTE[9:]}')
     advance()
     t.select_option('#guided select','3')
     t.locator('input[name=look]').nth(5).check()
