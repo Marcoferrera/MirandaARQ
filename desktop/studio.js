@@ -18,8 +18,7 @@ function studio(){
    {...make('Capa'),title,body,button,link},
    {...make('Benefícios'),title:'O que você pode fazer',body:features},
    {...make('Rodapé'),title:name,body:''}]})
-  switchTo(model)
-  inspectSite()
+  if(await switchTo(model))inspectSite()
  }
 }
 const advice={
@@ -34,7 +33,14 @@ const advice={
  TOUCH:'Revise altura e padding de links e resumos para melhorar o toque.',
  DESC:'Escreva uma frase sobre público e resultado. O intervalo é uma recomendação editorial.',
  SEO:'Use um título curto que identifique a página nos resultados de busca.',
- CSS:'Confira a versão gerada. Regras descartadas não chegam ao site.'
+ CSS:'Confira a versão gerada. Regras descartadas não chegam ao site.',
+ IMG:'Importe novamente a imagem original autorizada e confira a prévia.',
+ VIEW:'Restaure a meta viewport antes de publicar.',
+ PHONE:'Selecione Contato e configure um WhatsApp autorizado com país e DDD.',
+ LINK:'Revise o rótulo e o destino do botão.',
+ DEST:'Remova credenciais e use um endereço HTTPS completo ou contato válido.',
+ BRAND:'Revise a marca da página e os metadados antes da entrega.',
+ LIMIT:'Reduza o peso das imagens até a página respeitar o limite do provedor.'
 }
 function repair(id){
  commit(()=>{
@@ -54,11 +60,20 @@ async function measurePage(html,width){
  frame.sandbox='allow-same-origin'
  frame.style.cssText='position:fixed;left:-6000px;top:0;width:'+width+'px;height:850px;visibility:hidden;border:0;max-width:none'
  try{
-  await new Promise(resolve=>{frame.onload=resolve;frame.srcdoc=html;document.body.append(frame)})
+  await new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>reject(Error('Tempo esgotado ao abrir a página de teste.')),10000)
+   frame.onload=()=>{clearTimeout(timer);resolve()};frame.srcdoc=html;document.body.append(frame)
+  })
   const doc=frame.contentDocument
+  const images=Array.from(doc.images)
+  const missing=await Promise.all(images.map(img=>new Promise(resolve=>{
+    img.loading='eager'
+    const timer=setTimeout(()=>resolve(true),3000)
+    img.decode().then(()=>{clearTimeout(timer);resolve(!img.naturalWidth)},()=>{clearTimeout(timer);resolve(true)})
+  })))
   const heights=[...doc.querySelectorAll('a,summary')].map(el=>el.getBoundingClientRect().height)
   const sizes=[...doc.querySelectorAll('p,li')].map(el=>parseFloat(frame.contentWindow.getComputedStyle(el).fontSize))
-  return {width,overflow:Math.max(0,doc.documentElement.scrollWidth-width),minText:sizes.length?Math.min(...sizes):null,minTarget:heights.length?Math.min(...heights):null}
+  return {width,viewport:!!doc.querySelector('meta[name=viewport]'),mainHeadings:doc.querySelectorAll('h1').length,missingImages:missing.filter(Boolean).length,overflow:Math.max(0,doc.documentElement.scrollWidth-width),minText:sizes.length?Math.min(...sizes):null,minTarget:heights.length?Math.min(...heights):null}
  }finally{frame.remove()}
 }
 async function fingerprint(blob){
@@ -73,6 +88,9 @@ async function checkBuild(model){
   const m=await measurePage(html,width)
   screens.push(m)
   function flag(id,text){findings.push({id,index:-1,message:width+' px · '+text,level:'erro'})}
+  if(!m.viewport)flag('VIEW','Meta viewport ausente.')
+  if(m.mainHeadings!==1)flag('HERO','Quantidade de títulos h1: '+m.mainHeadings)
+  if(m.missingImages)flag('IMG','Imagens incorporadas não decodificadas: '+m.missingImages)
   if(m.overflow>1)flag('WIDTH','Excesso horizontal de '+m.overflow+' px')
   if(m.minText!==null&&m.minText<14)flag('TEXT','Texto mínimo de '+m.minText+' px')
   if(m.minTarget!==null&&m.minTarget<24)flag('TOUCH','Alvo com altura de '+m.minTarget+' px')
@@ -80,7 +98,7 @@ async function checkBuild(model){
  const archive=zip({'index.html':html})
  const sha256=await fingerprint(archive)
  if(sha256!==await fingerprint(zip({'index.html':projectHtml(structuredClone(model))})))findings.push({id:'BUILD',level:'erro',index:-1,message:'Os dois ZIPs divergiram.'})
- return {archive,report:{engine:'MirandaARQ 2.1 RC3',sha256,htmlBytes:new Blob([html]).size,contrast:ratio(model.bg,model.ink),screens,findings,errors:findings.filter(f=>f.level==='erro').length}}
+ return {archive,report:{engine:'MirandaARQ 2.2.0-rc.3',sha256,htmlBytes:new Blob([html]).size,contrast:ratio(model.bg,model.ink),screens,findings,errors:findings.filter(f=>f.level==='erro').length}}
 }
 let inspection=0
 async function inspectSite(){
@@ -92,13 +110,13 @@ async function inspectSite(){
   const fixes={COLOR:'Ajustar contraste'}
   if(model.blocks.filter(b=>b.type==='Capa').length===1)fixes.FIRST='Mover capa para o início'
   if(model.blocks.filter(b=>b.type==='Rodapé').length===1)fixes.FOOT='Mover rodapé para o fim'
-  show('<h2>Tutor · Entrega web</h2><strong>'+r.errors+' erro(s) · '+(r.findings.length-r.errors)+' aviso(s)</strong><p>Contraste '+r.contrast.toFixed(3)+' ∶ 1 · '+r.htmlBytes+' bytes · 4 larguras</p>'+
+  show('<h2>Fiscal · Entrega web</h2><strong>'+r.errors+' erro(s) · '+(r.findings.length-r.errors)+' aviso(s)</strong><p>Contraste '+r.contrast.toFixed(3)+' ∶ 1 · '+r.htmlBytes+' bytes · 4 larguras</p>'+
   r.findings.map(f=>'<div class="finding"><small>'+f.level.toUpperCase()+' / '+f.id+'</small><h3>'+E(f.message)+'</h3><p>'+E(advice[f.id]||'Revise o conteúdo no editor e execute a verificação novamente.')+'</p>'+
    (f.index>=0?'<button onclick="modal.close();selectBlock('+f.index+')">Editar seção '+(f.index+1)+'</button>':'')+
    (fixes[f.id]?'<button data-repair="'+f.id+'">'+fixes[f.id]+'</button>':'')+'</div>').join('')+
-  '<p>Confira no arquivo final o teclado, os links, o contraste após CSS e a leitura em celular real. O Fiscal mede apenas as regras listadas.</p><button id="jsonReport">Relatório JSON</button><button class="primary" id="verified" '+(r.errors?'disabled':'')+'>ZIP verificado</button><p>O relatório separado registra o SHA-256 do ZIP. Desfaça correções pela seta do editor.</p>')
+  (!r.findings.length?readySteps():'')+'<p>Confira no arquivo final o teclado, os links, o contraste após CSS e a leitura em celular real. O Fiscal mede apenas as regras listadas.</p><button id="jsonReport">Relatório JSON</button><button class="primary" id="verified" '+(r.errors?'disabled':'')+'>ZIP verificado</button><p>O relatório separado registra o SHA-256 do ZIP. Desfaça correções pela seta do editor.</p>')
   document.querySelectorAll('[data-repair]').forEach(el=>el.onclick=()=>repair(el.dataset.repair))
-  $('#jsonReport').onclick=()=>download('fiscal.json',JSON.stringify(r,null,2))
+  $('#jsonReport').onclick=()=>savePrivateReport('fiscal.json',JSON.stringify(r,null,2))
   $('#verified').onclick=()=>{if(JSON.stringify(model)!==JSON.stringify(p))return inspectSite();if(model.others?.length)return launchDesk();if(!r.errors)download('site-verificado.zip',archive)}
  }catch(err){if(run===inspection&&$('#measuring'))show('<p>Verificação interrompida. '+E(String(err))+'</p>')}
 }

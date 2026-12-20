@@ -44,7 +44,7 @@ function pageDesk(){
  ${all.map((x,i)=>`<div class="finding"><button class="${x.slug===pageData(p).slug?'active':''}" onclick="changeSheet('${x.slug}')">${E(x.label)}</button> <small>${x.slug}.html</small> <button onclick="editSheet('${x.slug}')">Nome</button> <button onclick="addSheet('${x.slug}')">Duplicar</button> ${i?'<button onclick="removeSheet(\''+x.slug+'\')">Retirar</button>':''}</div>`).join('')}
  <form id="newPage"><label>Nome no menu<input required maxlength="45" id="labelPage" placeholder="Ex. Projetos"></label><button class="primary">Adicionar página</button> <small id="pageError"></small></form>
  <h3>Contato em todas as páginas</h3><label>WhatsApp com país e DDD<input id="allPhone" inputmode="tel" placeholder="55 + DDD + número"></label><button onclick="syncPhone()">Aplicar a todos os contatos</button><p id="phoneStatus"></p>
- <label><input type="checkbox" style="width:auto" ${p.inquiry?'checked':''} onchange="commit(()=>p.inquiry=this.checked)"> Incluir campo de pedido no WhatsApp</label>
+ <label><input type="checkbox" style="width:auto" ${p.inquiry?'checked':''} onchange="commit(()=>p.inquiry=this.checked)"> Mostrar orientação de pedido no WhatsApp</label>
  <p>O visitante escreve o pedido e confirma o envio no WhatsApp. Nenhuma mensagem é armazenada pelo site.</p>
  <button onclick="launchDesk()">Revisar site inteiro</button> <button onclick="gallery()">Modelos comerciais</button>`)
  $('#newPage').onsubmit=e=>{e.preventDefault();addSheet()}
@@ -78,18 +78,20 @@ function syncPhone(){
  const v=$('#allPhone').value
  if(!validPhone({phone:v}))return $('#phoneStatus').textContent='Confira o código do país e o DDD.'
  const change=blocks=>blocks.map(b=>b.type==='Contato'?{...b,phone:v}:b)
- commit(()=>{p.blocks=change(p.blocks);p.others=(p.others||[]).map(x=>({...x,blocks:change(x.blocks)}));Object.assign(p,pageData(p))})
- $('#phoneStatus').textContent='Atualizado. Confira o destinatário no arquivo final.'
+ commit(()=>{p.approvedPhone=phone({phone:v});p.blocks=change(p.blocks);p.others=(p.others||[]).map(x=>({...x,blocks:change(x.blocks)}));Object.assign(p,pageData(p))})
+ $('#phoneStatus').textContent='Número de referência salvo. Confira o destinatário no arquivo final.'
 }
 function gallery(){
- show('<small>NOVO PROJETO</small><h2>Modelos comerciais</h2><p>Textos ilustrativos. Revise o conteúdo e cadastre o WhatsApp antes da entrega. Cada modelo cria três páginas em um projeto separado.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:12px">'+concepts.map(([title,name,headline,,,,,,bg,fg,accent,,font],i)=>`<button style="text-align:left;padding:18px;background:${bg};color:${fg};border-top:5px solid ${accent}" onclick="commercial(${i})"><small>${title}</small><div style="font: bold 23px/1.1 ${font};margin:14px 0">${headline}</div>${name} →</button>`).join('')+'</div>')
+ show('<h2>Modelos comerciais</h2><p>Aplicar estilo preserva páginas, textos, caderno e tutorial. Abrir exemplo cria um novo projeto com dados fictícios.</p>'+concepts.map(([title,,,,,,,,bg,fg,accent],i)=>'<div class="finding"><b style="display:inline-block;background:'+bg+';color:'+fg+';padding:10px;border-left:6px solid '+accent+'">'+E(title)+'</b> <button data-style="'+i+'">Aplicar estilo</button><button data-demo="'+i+'">Abrir exemplo</button></div>').join(''))
+ for(const el of $('#message').querySelectorAll('[data-style]'))el.onclick=()=>applyLook(+el.dataset.style)
+ for(const el of $('#message').querySelectorAll('[data-demo]'))el.onclick=()=>commercial(+el.dataset.demo)
 }
 function commercial(i){
  const [type,name,title,body,list,sub,steps,kind,bg,ink,accent,layout,font]=concepts[i]
  const section=(type,title,body,layout=0)=>({...make(type),title,body,layout,art:type==='Capa'&&[0,3].includes(i)})
  const offer=i===1?'Cardápio':i===2?'Shows':'Serviços'
  const page=(slug,label,order,hero,intro,block)=>({slug,label,order,seo:hero+' | '+name,description:intro,blocks:[section('Capa',hero,intro,order?2:layout),block,section('Contato','Fale com a equipe','Descreva o que você precisa e combine os próximos passos.',1)]})
- switchTo({...fresh(),name,bg,ink,accent,font,inquiry:true,...page('index','Início',0,title,body,section('Serviços',offer,list,3)),others:[
+ return switchTo({...fresh(),name,bg,ink,accent,font,inquiry:true,...page('index','Início',0,title,body,section('Serviços',offer,list,3)),others:[
  page('servicos',offer,1,offer+' • '+name,body,section(kind,sub,steps,5)),
  page('contato','Contato',2,'Vamos conversar?',steps.split('\n')[0]+'. Combine detalhes e disponibilidade pelo WhatsApp.',section('Perguntas','O que informar no primeiro contato?',list.split('\n').join(', ')+'. Indique a opção desejada e a data que você tem em mente.'))]})
 }
@@ -99,7 +101,7 @@ function navigation(m){
  return '<nav aria-label="Páginas" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:15px 6%;background:'+m.bg+';color:'+m.ink+';font:600 16px system-ui;overflow-wrap:anywhere"><strong style="margin-right:auto">'+E(m.name)+'</strong>'+all.map(x=>'<a style="color:inherit;padding:12px;text-decoration:'+(x.slug===pageData(m).slug?'underline':'none')+'" '+(x.slug===pageData(m).slug?'aria-current="page"':'')+' href="'+x.slug+'.html">'+E(x.label)+'</a>').join('')+'</nav>'
 }
 function requestForm(b){
- return '<form method="get" action="https://wa.me/'+phone(b)+'" style="max-width:510px;margin:20px 0"><label>Descreva seu pedido<textarea name="text" required maxlength="640" style="display:block;box-sizing:border-box;width:100%;padding:12px;margin:10px 0;font:inherit" rows="3" placeholder="Qual serviço e para quando?"></textarea></label><button class="btn" style="border:none;cursor:pointer">Continuar no WhatsApp</button></form>'
+ return '<p>Descreva seu pedido diretamente na conversa. Evite enviar dados sensíveis.</p>'
 }
 function projectHtml(m){
  return generate(m).full.replace('<body>',()=>'<body>'+navigation(m))
@@ -111,7 +113,7 @@ function multiFiles(m){
 }
 function contextHelp(){
  const b=current(),issues=audit(p).filter(x=>x[1]===at||x[1]===-1)
- show('<small>AJUDA DA SEÇÃO</small><h2>'+E(b.type)+' · '+E(pageData(p).label)+'</h2><p>'+E(groups[b.type][2])+'</p><h3>Exemplo de preenchimento</h3><p>'+E(({Contato:'Botão “Pedir orçamento”. Informe o número comercial autorizado, com 55 e DDD. Em Páginas você pode aplicar o número ao site inteiro.',Capa:'Título “Sites para negócios de Barretos”. Conteúdo “Apresente seus serviços e receba pedidos pelo WhatsApp”.',Serviços:'Uma oferta por linha. Exemplo de primeira linha “Criação de página de orçamento”.',Portfólio:'Mostre uma foto autorizada. Descreva a entrega e o resultado que o cliente confirmou.',Perguntas:'Título “Como pedir orçamento?”. Resposta “Envie o tipo de serviço, o bairro e o prazo pelo WhatsApp”.'})[b.type]||groups[b.type][0]+' — '+(groups[b.type][1]||groups[b.type][2]))+'</p><h3>O que revisar agora</h3>'+ (issues.map(([msg,,id])=>'<div class="finding">'+E(msg)+'<p>'+E(advice[id]||'Confira o resultado na prévia e no arquivo entregue.')+'</p></div>').join('')||'Sem alertas automáticos para esta seção.')+'<p><button onclick="sourceBlock()">Entender o código</button> <button onclick="mentor()">Pesquisar dúvidas</button></p>')
+ show('<small>AJUDA DA SEÇÃO</small><h2>'+E(b.type)+' · '+E(pageData(p).label)+'</h2><p>'+E(groups[b.type][2])+'</p><h3>Exemplo de preenchimento</h3><p>'+E(({Contato:'Botão “Pedir orçamento”. Informe o número comercial autorizado, com 55 e DDD. Em Páginas você pode aplicar o número ao site inteiro.',Capa:'Título “Sites para negócios de Barretos”. Conteúdo “Apresente seus serviços e receba pedidos pelo WhatsApp”.',Serviços:'Uma oferta por linha. Exemplo de primeira linha “Criação de página de orçamento”.',Portfólio:'Mostre uma foto autorizada. Descreva a entrega e o resultado que o cliente confirmou.',Perguntas:'Título “Como pedir orçamento?”. Resposta “Envie o tipo de serviço, o bairro e o prazo pelo WhatsApp”.'})[b.type]||groups[b.type][0]+' — '+(groups[b.type][1]||groups[b.type][2]))+'</p><h3>O que revisar agora</h3>'+ (issues.map(([msg,,id])=>'<div class="finding">'+E(msg)+'<p>'+E(advice[id]||'Confira o resultado na prévia e no arquivo entregue.')+'</p></div>').join('')||'Sem alertas automáticos para esta seção. Confira a prévia, teste os destinos e revise para aprovação.')+'<p><button onclick="sourceBlock()">Entender o código</button> <button onclick="mentor()">Pesquisar dúvidas</button></p>')
 }
 function completePages(m){
  const files=publicationFiles(m)
@@ -135,9 +137,9 @@ async function wholeCheck(m){
  const sub=chooseSheet(m,x.slug),{report}=await checkBuild(sub)
  findings.push(...report.findings.map(f=>({...f,page:x.slug,message:x.label+' • '+f.message})))
  screens.push({page:x.slug,screens:report.screens})
- if(sheets(m).filter(z=>z.seo&&z.seo===x.seo).length>1)findings.push({page:x.slug,level:'aviso',message:x.label+' • Diferencie o título nos buscadores.'})
+ if(sheets(m).filter(z=>z.seo&&z.seo===x.seo).length>1)findings.push({id:'SEO',index:-1,page:x.slug,level:'aviso',message:x.label+' • Diferencie o título nos buscadores.'})
  }
- return {report:{engine:'MirandaARQ 2.1',screens,findings,errors:findings.filter(f=>f.level==='erro').length}}
+ return {report:{engine:releaseName,screens,findings,errors:findings.filter(f=>f.level==='erro').length}}
 }
 function astroSite(){
  const files=astroFiles()
@@ -196,7 +198,7 @@ panel.replaceChildren(list)
 }
 function reviewPicker(){
  if(!p.others?.length)return ''
- return '<select aria-label="Página para revisão" style="padding:9px;border-radius:6px" onchange="document.querySelector(\'iframe\').srcdoc=this.value">'+sheets().map(x=>'<option '+(x.slug===pageData(p).slug?'selected':'')+' value="'+E(generate(chooseSheet(p,x.slug)).full.replace('<head>','<head><base target="_blank">'))+'">'+E(x.label)+'</option>').join('')+'</select>'
+ return '<select aria-label="Página para revisão" style="padding:9px;border-radius:6px" onchange="document.querySelector(\'iframe\').srcdoc=this.value">'+sheets().map(x=>'<option data-file="'+x.slug+'.html" '+(x.slug===pageData(p).slug?'selected':'')+' value="'+E(projectHtml(chooseSheet(p,x.slug)))+'">'+E(x.label)+'</option>').join('')+'</select>'
 }
 function deliverySite(){
  return Object.fromEntries(Object.entries(multiFiles(p)).map(([key,v])=>['site/'+key,v]))
@@ -205,7 +207,7 @@ function newTopics(){
  localTopics.push(
  ['Páginas • criar ou duplicar','Em Páginas, informe o nome que deve aparecer no menu. Uma nova página recebe capa e contato. Duplicar também copia as seções da página escolhida. Edite o título de busca e a descrição de cada página antes da entrega.'],
  ['Menu e navegação • endereço','O nome do menu é o texto visto pelo visitante. O endereço é o nome do arquivo. Para preservar links já divulgados, renomear o item do menu mantém o arquivo. Abra ZIP do site após extrair todos os arquivos juntos.'],
- ['WhatsApp • formulário de pedido','Em Páginas, aplique o telefone autorizado e marque o campo de pedido. O visitante preenche a mensagem no site e confirma no WhatsApp. Nenhum servidor do editor registra o pedido. A prévia bloqueia o envio.'],
+ ['WhatsApp • formulário de pedido','Em Páginas, aplique o telefone autorizado e ative a orientação. O visitante escreve o pedido no WhatsApp. Nenhum servidor do editor registra o pedido. A prévia bloqueia o envio.'],
  ['D1 • catálogo dinâmico','Em Exportar, abra Catálogo D1. Cada linha tem nome, preço e disponibilidade separados por barras verticais. O SQL cria a tabela. Uma função no servidor consulta os valores e o JavaScript atualiza a página inicial. Para publicar esta opção use o guia do ZIP.'],
  ['API • catálogo vazio ou 503','Abra /api/catalogo no domínio publicado. Se receber 503, confira o vínculo DB e a tabela ofertas. Se receber uma lista vazia, confira a importação dos itens. Se aparecer HTML, confira se implantou functions junto com public.'],
  ['Cliente • aprovação multipágina','O Visualizador permite trocar a página no seletor no alto. Em Anotar ajustes, peça que o cliente indique a página e o trecho. Depois de aprovado, faça o teste dos contatos no site exportado.']

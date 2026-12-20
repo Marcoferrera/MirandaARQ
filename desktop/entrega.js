@@ -5,6 +5,12 @@ const checklist=[
  'Revisei em celular real, teclado e zoom de 200%',
  'O cliente aprovou esta versão e guardei o editável'
 ]
+function readySteps(){
+ return '<div class="finding"><h3>Próximos passos</h3><ol><li>Confira a prévia no celular e no computador; abra o arquivo final e use Tab e Enter.</li><li>Teste cada destino e confirme o destinatário do WhatsApp sem enviar dados.</li><li>Abra Entrega e publicação, revise os itens manuais e exporte o ZIP.</li><li>Guarde o editável .arq em Arquivo → Salvar editável e mantenha o laudo separado.</li></ol><p>O Fiscal não verifica autorização de fotos, veracidade, serviços externos ou segurança completa.</p><button onclick="launchDesk()">Entrega e publicação</button> <button onclick="protectCopy(false)">Guardar editável</button></div>'
+}
+function savePrivateReport(name,data){
+ if(!locking&&session&&Date.now()-lastActivity<900000)saveFile(name,data)
+}
 function publicationFiles(model){
  const full=generate(model).full
  const files={'index.html':full,'404.html':'<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Página não encontrada</title><main style="font:20px system-ui;margin:12%"><h1>404</h1><p>Esta página não foi encontrada.</p><a href="/">Voltar ao início</a></main></html>',
@@ -21,6 +27,7 @@ function publicationFiles(model){
 function validDomain(x){return typeof x==='string'&&x.length<265&&/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(x)}
 function destinations(model){return [...parse(generate(model).html).querySelectorAll('a')].map(a=>[a.textContent.trim(),a.getAttribute('href')||''])}
 function extraChecks(model,warn){
+ for(const name of sampleBrands(model))warn('BRAND','Revise a marca de exemplo “'+name+'” nos textos e no título de busca.')
  for(const [label,href] of destinations(model)){
  try{
  let u=new URL(href)
@@ -65,12 +72,16 @@ async function preparePages(){
  const {report:r}=await wholeCheck(model)
  if(!out.isConnected)return
  const files=completePages(model),data=zip(files)
- const report={...r,sha256:await fingerprint(data),htmlBytes:new Blob(Object.entries(files).filter(([name])=>name.endsWith('.html')).map(([,v])=>v)).size,files:Object.keys(files),manual:checklist.map((task,i)=>({task,done:(model.checked||[]).includes(i)}))}
- out.innerHTML='<h3>'+r.errors+' erro(s) · '+(r.findings.length-r.errors)+' aviso(s)</h3>'+r.findings.map(f=>'<p>'+E(f.level+' • '+f.message)+'</p>').join('')+
+ const hash=await fingerprint(data),repeated=await fingerprint(zip(completePages(structuredClone(model))))
+ if(hash!==repeated){r.findings.push({id:'BUILD',page:'index',index:-1,level:'erro',message:'Dois pacotes Pages gerados divergiram.'});r.errors++}
+ if(!out.isConnected||JSON.stringify(model)!==JSON.stringify(p))return
+ const report={...r,sha256:hash,reproducible:hash===repeated,notVerified:['Autorização do conteúdo','Exatidão e destino real dos links','Teclado, celular físico e leitor de tela','Segurança completa e hospedagem'],htmlBytes:new Blob(Object.entries(files).filter(([name])=>name.endsWith('.html')).map(([,v])=>v)).size,files:Object.keys(files),manual:checklist.map((task,i)=>({task,done:(model.checked||[]).includes(i)}))}
+ out.innerHTML='<h3>'+r.errors+' erro(s) · '+(r.findings.length-r.errors)+' aviso(s)</h3>'+r.findings.map(f=>'<div class="finding"><strong>'+E((f.level==='erro'?'Falhou':'Aviso')+' · '+(f.page||'index')+'.html'+(f.index>=0?' · seção '+(f.index+1):'')+' · '+(f.id||'SEO'))+'</strong><p>'+E(f.message)+'</p><p>'+E(advice[f.id]||'Revise o campo e execute o Fiscal novamente.')+'</p></div>').join('')+
+ (r.findings.length?'':readySteps())+
  '<button onclick="inspectSite()">Corrigir página ativa</button> <button onclick="pageDesk()">Trocar página</button> <button id="receipt">Baixar laudo</button>'+
  (r.errors?'<p>Corrija os erros antes de gerar este pacote.</p>':'<p>'+((model.checked||[]).length<5?'Revisão manual pendente. Use para prévia.':'Revisão manual marcada.')+'</p><button class="primary" id="pagesZip">Baixar ZIP Pages</button>')+
- '<p>Envie somente o ZIP Pages pelo envio direto do Cloudflare Pages. Abra a URL recebida e confira o contato e uma rota inexistente.</p>'
- $('#receipt').onclick=()=>download('revisao-pages.json',JSON.stringify(report,null,2))
+ '<p>Não verificado: '+E(report.notVerified.join(' • '))+'. Envie somente o ZIP Pages pelo envio direto do Cloudflare Pages após aprovação. Abra a URL recebida e confira o contato e uma rota inexistente. O laudo fica privado.</p>'
+ $('#receipt').onclick=()=>savePrivateReport('revisao-pages.json',JSON.stringify(report,null,2))
  if($('#pagesZip'))$('#pagesZip').onclick=()=>JSON.stringify(model)===JSON.stringify(p)&&$('#originUrl').value===(p.origin||'')?download('pages.zip',data):launchDesk()
  }catch(e){out.textContent=String(e)}
 }
@@ -87,7 +98,7 @@ function addTopics(){localTopics.push(
  ['Banco SQL • tabelas e relacionamentos','Um cliente pode ter vários pedidos. Guarde o identificador do cliente em cada pedido. Uma chave estrangeira impede referências inexistentes. Defina quem pode consultar, corrigir e excluir registros antes de coletar dados.'],
  ['Login • permissões','Autenticação identifica a pessoa. Autorização define quais pedidos ela pode consultar. Um botão oculto não protege dados. Verifique a permissão no servidor em cada operação. Este editor gera páginas públicas.'],
  ['Erro 401, 403, 500','401 costuma exigir autenticação. 403 indica acesso recusado. 500 indica falha do servidor. Registre horário, rota e ação sem copiar dados pessoais. Confira a configuração e os registros do serviço responsável.'],
- ['Backup e recuperação','Em Salvar editável, guarde uma cópia JSON antes de mudar o projeto. Use Importar para conferir a cópia. O JSON inclui informações internas. Para aprovação envie apenas a prévia.'],
+ ['Backup e recuperação','Em Arquivo → Salvar editável, guarde uma cópia .arq protegida antes de mudar o projeto. Use Importar para conferir a cópia em um cofre de teste. O editável contém informações internas. Para aprovação envie apenas a prévia.'],
  ['Orçamento e escopo comercial','Registre quantidade de páginas, conteúdo fornecido, rodadas de revisão, prazo, hospedagem, domínio e manutenção. Formulários, pagamentos, loja e login exigem avaliação técnica separada.'],
  ['CSS • exemplo prático','Abra CSS do site e escreva .bv h2 { line-height: 1.2; } para aumentar o espaço entre linhas dos subtítulos. Compare em 320 px e no desktop. Desfaça pela seta se necessário.']
 )

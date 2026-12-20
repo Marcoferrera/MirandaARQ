@@ -27,9 +27,10 @@ with sync_playwright() as w:
  t.goto('https://studio.invalid/index.html')
  t.locator('#catalogo li').wait_for()
  assert '15,99' in t.inner_text('#catalogo')
- t.fill('textarea','Orçamento de instalação')
- t.locator('form button').click()
+ assert not t.locator('textarea[name=text]').count()
+ t.locator('a[href^="https://wa.me/"]').first.evaluate('a=>a.target="_self"')
+ t.locator('a[href^="https://wa.me/"]').first.click()
  t.wait_for_url('https://wa.me/**')
- assert urllib.parse.parse_qs(urllib.parse.urlparse(urls[0]).query)['text']==['Orçamento de instalação']
+ assert not urllib.parse.urlparse(urls[0]).query
  b.close()
  print('Astro, D1 simulado e WhatsApp interceptado OK')

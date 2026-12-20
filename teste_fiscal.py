@@ -1,4 +1,5 @@
 """Teste isolado do Fiscal contra uma página de controle e defeitos conhecidos."""
+from desktop.dados_teste import TELEFONE_TESTE
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil
@@ -23,12 +24,12 @@ CASES = [
     ("p.blocks[1].link='https://example.org'", "Botão incompleto", 1),
     ("p.blocks.push(make('Portfólio'))", "foto autorizada", 3),
 ]
-BASE = """() => {
+BASE = """(phone) => {
  p=fresh(); p.name='Oficina Azul'; p.seo='Manutenção em Barretos';
  p.description='Conheça os serviços de manutenção residencial e agende uma visita em Barretos.';
  p.blocks=['Capa','Serviços','Contato'].map(make);
  p.blocks[0].title='Manutenção residencial'; p.blocks[1].body='Reparos';
- p.blocks[2].phone='5511999999999';
+ p.blocks[2].phone=phone;
  return audit()
 }"""
 
@@ -60,14 +61,14 @@ def test():
                 page.screenshot(path=str(ROOT/'docs/fiscal.jpg'),quality=84)
                 page.evaluate('modal.close()')
             for change, message, section in CASES:
-                assert page.evaluate(BASE)==[], 'Controle com alertas'
+                assert page.evaluate(BASE, TELEFONE_TESTE)==[], 'Controle com alertas'
                 found = page.evaluate('()=>{'+change+';return audit()}')
                 assert any(message in text and idx==section for text,idx,rule in found), found
             for css, expected in [('', 'sem alerta de layout'),
                                   ('.bv{min-width:1500px}', 'largura excedida'),
                                   ('.bv p{font-size:10px}', 'texto pequeno'),
                                   ('.bv .btn{height:12px;padding:0}', 'alvo de toque pequeno')]:
-                page.evaluate(BASE)
+                page.evaluate(BASE, TELEFONE_TESTE)
                 page.evaluate('async css=>{p.css=css;await review()}',css)
                 report=page.locator('#message').inner_text()
                 assert report.count(expected)==4, report

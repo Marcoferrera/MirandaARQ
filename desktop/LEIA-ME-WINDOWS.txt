@@ -1,0 +1,39 @@
+MIRANDAARQ STUDIO 2.2.0-rc.3 / CANDIDATA PARA TESTES
+
+Requisitos: Windows x64, armazenamento local gravável e Chrome (recomendado).
+Edge é alternativa sujeita à validação. Sem Node, IA, conta ou acesso à internet
+para criar e exportar um site estático. Astro precisa de Node e dependências numa
+pasta de projeto separada; D1 exige configuração de serviço externo.
+
+Antes de atualizar:
+1. Abra a versão atual. Faça Arquivo > Dados > Backup deste cofre e guarde a
+   senha em outro local. Repita para cada cofre relevante. Encerre a versão.
+2. Confira a procedência do código e SHA-256 do pacote/instalador.
+   PowerShell: Get-FileHash .\Instalar-MirandaARQ.exe -Algorithm SHA256
+3. O instalador não tem assinatura digital. O hash confirma integridade se
+   comparado a uma fonte confiável; não comprova autoria. Não desative proteções
+   do Windows. O instalador não exige administrador por projeto.
+4. Execute o instalador e escolha Instalar ou atualizar. No menu Iniciar, procure
+   MirandaARQ Studio 2.2. Use apenas dados fictícios no primeiro teste.
+5. Confira que os projetos e cofres continuam disponíveis. Se necessário, restaure
+   uma cópia .arq num cofre vazio, usando a senha do arquivo.
+
+A instalação grava executável, Cofres e perfil de navegador sob
+%LOCALAPPDATA%\MirandaARQ-Studio22 e cria um atalho do usuário. Não apaga cofres
+nem perfis ao remover. O aplicativo abre servidor restrito à interface local
+127.0.0.1. O navegador usa armazenamento de sessão e downloads locais.
+Os arquivos .arq e os laudos devem permanecer privados. A perda de senha do cofre
+ou de uma cópia portátil pode impedir recuperar o conteúdo. A proteção usa a
+senha e o perfil do Windows; não protege de software malicioso executado na
+mesma sessão desbloqueada.
+
+Fluxo para o primeiro site: Criar site guiado > preencher público e objetivo
+no plano privado > conteúdo público > estilo > prévia > revisar. Se ainda não
+tiver WhatsApp autorizado, salve como rascunho. Adicione o número depois.
+Com o Fiscal sem alertas, confira celular, teclado, destinos e autorização.
+Guarde o .arq e o laudo privados. Exporte o ZIP Pages. Em Cloudflare Pages,
+a publicação é manual; envie apenas o pacote de site após aprovação.
+https://developers.cloudflare.com/pages/get-started/direct-upload/
+
+Versão candidata: verifique os resultados do commit e do workflow no GitHub.
+Não confunda testes em modo automatizado com instalação em PC limpo.

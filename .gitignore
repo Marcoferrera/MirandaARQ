@@ -21,3 +21,9 @@ node_modules/
 /desktop/preview.png
 /desktop/tutorial.png
 *.bak
+
+Cofres/
+*.arq
+/desktop/gate.png
+/desktop/notas.png
+/desktop/tutor22.png

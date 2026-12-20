@@ -1,5 +1,19 @@
 # Histórico de versões
 
+## Desktop 2.2.0-rc.3
+
+Rascunho sem WhatsApp autorizado; orientação de entrega com Fiscal sem alertas; árvore de arquivos e cópia de código; visualizador multipágina com links externos protegidos contra abertura acidental; inspeção de imagens, laudos privados e verificação da reprodução do ZIP Pages; validação HTTP mais rigorosa, transações e cópias; instalador por usuário com teste de preservação de dados; atualização e auditoria do Astro exportado.
+
+[Escopo, validação e pontos pendentes](docs/ESTABILIZACAO-2.2.0.md).
+
+## Desktop 2.2.0-rc.2
+
+Criação guiada, revisão antes da aprovação, troca de estilo sem perder o caderno, atualização da marca, laudo corrigido e validação de etapas.
+
+## Desktop 2.2.0-rc.1
+
+[Notas e migração](docs/RELEASE-2.2.0.md) · Cofres, caderno, tutor contextual, revisão da entrega e identidade visual.
+
 ## Desktop 2.1 RC3
 
 - Projetos com até 20 páginas, identidade compartilhada e navegação entre páginas.

@@ -1,4 +1,5 @@
 from pathlib import Path
+from dados_teste import CONTATO_AUSENTE, TELEFONE_TESTE, WHATSAPP_TESTE
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 from playwright.sync_api import sync_playwright
@@ -13,7 +14,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as w:
  else:
   appdir=Path(tmp)/'app'
   appdir.mkdir()
-  for name in ['index.html','servidor.py','core.js','studio.js','entrega.js','paginas.js']:
+  for name in ['index.html','servidor.py','cofre.py','arq.ico','studio22.js','guiado.js','core.js','studio.js','entrega.js','paginas.js']:
    shutil.copy(root/name,appdir)
   command=[sys.executable,str(appdir/'servidor.py')]
  def boot():
@@ -29,22 +30,44 @@ with TemporaryDirectory() as tmp, sync_playwright() as w:
   return proc,address
  proc,address=boot()
  try:
-  b=w.chromium.launch(channel='msedge' if '--edge' in sys.argv else 'chrome')
-  t=b.new_page(viewport={'width':1366,'height':768});t.set_default_timeout(30000)
+  if '--edge' in sys.argv:
+   b=w.chromium.launch(executable_path=r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',args=['--no-first-run','--no-default-browser-check'],env={**__import__('os').environ,'TEMP':tmp,'TMP':tmp})
+  else:b=w.chromium.launch(channel='chrome')
+  t=b.new_page(viewport={'width':1366,'height':768});t.set_default_timeout(6000)
   errors=[];requests=[]
   t.on('pageerror',lambda e:errors.append(str(e)))
-  t.on('request',lambda r:requests.append(r.url) if r.url.startswith('http') and not r.url.startswith(address) else None)
+  t.on('request',lambda r:requests.append(r.url) if r.url.startswith('http') and not r.url.startswith(address.split('#')[0]) else None)
+  t.on('dialog',lambda d:(print('blocked',d.message) if d.type=='alert' else None,d.accept()))
+  t.on('pageerror',lambda e:print('JS',e))
   t.goto(address)
-  def click(s):t.get_by_text(s,exact=True).first.click()
+  password='teste-seguro-123'
+  def login(alias='loja',create=False):
+   t.select_option('#mode','new' if create else 'open')
+   t.fill('#alias22',alias);t.fill('#pass22',password)
+   if create:t.fill('#repeat22',password)
+   t.click('#login button')
+  def copyform():
+   for el in t.locator('#copyForm input').all():el.fill(password)
+   t.click('#copyForm button')
+  if 'preview' in sys.argv:t.screenshot(path=str(root/'gate.png'))
+  login(create=True)
+  def click(s):
+   if s in ('Dados','Salvar editável','Encerrar'):t.get_by_text('Arquivo',exact=True).first.click()
+   t.get_by_text(s,exact=True).first.click()
   def save(s,name):
    with t.expect_download() as dl: t.get_by_role('button',name=s,exact=True).click()
    path=Path(tmp)/name;dl.value.save_as(path);return path
   def fill(k,s):
    a=t.locator('[data-field="'+k+'"]');a.fill(s);a.blur()
+  def wait(expr):
+   for _ in range(120):
+    if t.evaluate(expr):return
+    t.wait_for_timeout(50)
+   raise AssertionError(expr)
   def ready():
    try:t.wait_for_selector('main:not([inert])')
    except Exception:
-    print(t.url,t.inner_text('body')[:350],errors)
+    print(t.inner_text('body')[:350],errors)
     raise
   ready()
   t.wait_for_timeout(350)
@@ -64,8 +87,10 @@ with TemporaryDirectory() as tmp, sync_playwright() as w:
   click('Entrega e publicação');t.fill('#originUrl','http://errado');click('Aplicar endereço');assert t.inner_text('#domainError')
   t.fill('#originUrl','https://studio.com.br');click('Aplicar endereço')
   t.locator('.desk input[type=checkbox]').first.check()
-  t.evaluate('queue');t.reload();ready();assert t.evaluate('p.checked.length===1')
-  t.evaluate("commit(()=>{p.blocks=[{...make('Capa'),title:'Meu site'},{...make('Contato'),phone:'0000-0000'}]})")
+  t.evaluate('queue');t.reload();login();ready();assert t.evaluate('p.checked.length===1')
+  t.evaluate("(phone)=>commit(()=>{p.blocks=[{...make('Capa'),title:'Meu site'},{...make('Contato'),phone}]})", CONTATO_AUSENTE)
+  assert t.evaluate("audit(p).some(finding=>finding[2]==='PHONE')")
+  t.evaluate("(phone)=>commit(()=>{p.blocks[1].phone=phone})", TELEFONE_TESTE)
   assert t.evaluate('p.checked.length===0')
   click('Entrega e publicação');click('Verificar pacote Pages');t.wait_for_selector('#receipt')
   print(t.inner_text('#deliveryResult'))
@@ -77,28 +102,28 @@ with TemporaryDirectory() as tmp, sync_playwright() as w:
    assert len(z.namelist())==5 and b'https://studio.com.br/' in z.read('sitemap.xml') and b'canonical' in z.read('index.html')
   click('Fechar');t.evaluate('undo(-1)')
   for i in range(6):
-   click('Modelos comerciais');t.locator('#message button').filter(has_text=['Estúdio digital','Café e padaria','Banda independente','Reformas','Fotografia','Oficina'][i]).first.click()
+   click('Modelos comerciais');t.locator('[data-demo]').nth(i).click()
    assert t.evaluate('sheets().length===3')
-   t.evaluate('pageDesk()');t.fill('#allPhone','5511999999999');click('Aplicar a todos os contatos');click('Fechar')
+   t.evaluate('pageDesk()');t.fill('#allPhone',TELEFONE_TESTE);click('Aplicar a todos os contatos');click('Fechar')
    assert t.evaluate('wholeCheck(p).then(x=>x.report.errors)')==0
   click('Ajuda desta seção');click('Fechar')
   t.frame_locator('iframe').first.locator('nav a').nth(1).click()
-  t.wait_for_function("p.slug==='servicos'")
-  t.evaluate('queue');t.reload();ready();assert t.evaluate("p.slug==='servicos' && sheets().length===3")
+  wait("p.slug==='servicos'")
+  t.evaluate('queue');t.reload();login();ready();assert t.evaluate("p.slug==='servicos' && sheets().length===3")
   t.evaluate('pageDesk()');t.fill('#labelPage','Ação local');click('Adicionar página')
   assert t.evaluate("p.slug==='acao-local' && normalize(JSON.parse(JSON.stringify(p))).others.length===3")
   t.evaluate("pageDesk();addSheet('acao-local')")
   assert t.evaluate("sheets().length===5")
-  t.once('dialog',lambda d:d.accept());t.evaluate('removeSheet(p.slug)');click('Fechar')
+  t.evaluate('removeSheet(p.slug)');click('Fechar')
   assert t.evaluate("p.slug==='index' && sheets().length===4")
-  t.once('dialog',lambda d:d.accept());t.evaluate("removeSheet('acao-local')");click('Fechar')
+  t.evaluate("removeSheet('acao-local')");click('Fechar')
   t.evaluate("commit(()=>p.origin='https://estudio.com.br')")
   click('Entrega e publicação');click('Verificar pacote Pages');t.wait_for_selector('#pagesZip')
   bundle=save('Baixar ZIP Pages','multi.zip')
   with ZipFile(bundle) as z:
    assert z.read('sitemap.xml').count(b'<loc>')==3
    assert b'contato.html' in z.read('index.html') and b'https://estudio.com.br/servicos' in z.read('servicos.html')
-   assert b'wa.me/5511999999999' in z.read('contato.html')
+   assert WHATSAPP_TESTE.removeprefix('https://').encode('ascii') in z.read('contato.html')
   click('Fechar')
   t.evaluate('exportsMenu()')
   review=save('Entrega completa','client.zip')
@@ -106,7 +131,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as w:
    assert len(z.namelist())==5
    z.extractall(Path(tmp)/'client')
   view=b.new_page();view.goto((Path(tmp)/'client'/'visualizador.html').as_uri())
-  view.select_option('select',label='Contato')
+  view.frame_locator('iframe').get_by_role('link',name='Contato',exact=True).click()
   view.frame_locator('iframe').get_by_role('heading',name='Vamos conversar?').wait_for(timeout=4000)
   view.close()
   t.evaluate('exportsMenu()');click('Catálogo D1');t.fill('#catalogRows',"Pão d'água | 15,99 | sim")
@@ -122,12 +147,25 @@ with TemporaryDirectory() as tmp, sync_playwright() as w:
   if '--sample' in sys.argv:
    with ZipFile(astroMulti) as z:z.extractall(root/'checkAstro')
   print('MULTI OK',flush=True)
+  from teste_guiado import verificar
+  verificar(t,click,save,login,ready,root,'preview' in sys.argv)
   t.evaluate('switchTo(fresh())')
   click('Tutorial');click('Começar treino separado')
   assert t.input_value('#brand')=='Treino'
+  click('Abrir caderno')
+  for k in ['goal','audience','region','action','notes']:t.fill('#nb-'+k,'privado-teste-'+k)
+  if 'preview' in sys.argv:t.screenshot(path=str(root/'notas.png'))
+  click('Voltar ao editor')
   click('Feito ✓');click('Feito ✓');t.evaluate('courseQueue')
-  t.reload();ready();click('Tutorial');click('Retomar etapa 3')
+  t.reload();login();ready();click('Tutorial');click('Retomar etapa 3')
   assert t.evaluate('course.i')==2
+  assert t.evaluate("p.book.notes==='privado-teste-notes'")
+  assert t.evaluate("risks('privado-teste-notes').warnings.length>0")
+  assert t.evaluate("!projectHtml(p).includes('privado-teste-')")
+  t.evaluate("mentor('whatsapp')")
+  assert 'Adicione Contato' in t.inner_text('#answers'), t.inner_text('#answers')[:250]
+  if 'preview' in sys.argv:t.screenshot(path=str(root/'tutor22.png'))
+  click('Fechar')
   t.screenshot(path=str(Path(tmp)/'guide.png'))
   if 'preview' in sys.argv:
    Image.open(Path(tmp)/'guide.png').resize((960,540)).save('tutorial.png')
@@ -143,10 +181,18 @@ with TemporaryDirectory() as tmp, sync_playwright() as w:
     t.click('#lessonAction')
     if i==17:t.wait_for_selector('#saveReport')
     click('Fechar')
-   if i in [19,20,21,23]:
+   if i==19:
+    t.click('#lessonAction')
+    with t.expect_download():copyform()
+   if i in [20,21,23]:
     with t.expect_download() as d:t.click('#lessonAction')
     assert d.value.suggested_filename
-   t.click('#done')
+   if i==10:
+    t.click('#done')
+    assert t.evaluate('course.i===10 && !course.done.includes(10)')
+    fill('phone',TELEFONE_TESTE)
+   if t.evaluate('!!lessons[course.i][6]&&!lessons[course.i][6]()'):t.click('#skip')
+   else:t.click('#done')
   click('Encerrar tutorial')
   assert t.evaluate('p.blocks.length')==8
   assert t.evaluate("async()=> (await api('itens')).some(r=>r.data.name==='Estúdio Forma')")
@@ -160,12 +206,16 @@ with TemporaryDirectory() as tmp, sync_playwright() as w:
   t.click('[title="Subir"]');t.select_option('#layout','2')
   t.locator('header b').screenshot(path=str(Path(tmp)/'photo.png'))
   t.set_input_files('#picture',Path(tmp)/'photo.png');t.wait_for_selector('[data-field=alt]');fill('alt','Foto do projeto')
-  click('Meus componentes');click('Guardar seção selecionada');t.wait_for_function('records.some(r=>r.kind==="Bloco")');click('Fechar')
-  click('Modelos e versões');click('Guardar projeto atual');t.wait_for_function('records.some(r=>r.kind==="Modelo")');click('Versões');t.wait_for_selector('#message button.active:text-is("Versões")');click('Guardar projeto atual');t.wait_for_function('records.some(r=>r.kind==="Versão")');click('Fechar')
-  t.wait_for_function("document.querySelector('#state').innerText.includes('salv')")
-  t.reload();ready();assert t.input_value('#brand')=='Teste & Escola'
-  t.locator('#layers button').last.click();fill('phone','0000-0000')
-  saved=save('Salvar editável','site.json')
+  click('Meus componentes');click('Guardar seção selecionada');wait('records.some(r=>r.kind==="Bloco")');click('Fechar')
+  click('Modelos e versões');click('Guardar projeto atual');wait('records.some(r=>r.kind==="Modelo")');click('Versões');t.wait_for_selector('#message button.active:text-is("Versões")');click('Guardar projeto atual');wait('records.some(r=>r.kind==="Versão")');click('Fechar')
+  wait("document.querySelector('#state').innerText.includes('salv')")
+  t.reload();login();ready();assert t.input_value('#brand')=='Teste & Escola'
+  t.locator('#layers button').last.click();fill('phone',TELEFONE_TESTE)
+  click('Salvar editável')
+  with t.expect_download() as dl:copyform()
+  assert b'SEGREDO INTERNO' not in dl.value.path().read_bytes()
+  saved=Path(tmp)/'site.json'
+  saved.write_text(t.evaluate('JSON.stringify(p)'),'utf8')
   assert 'data:image/webp' in saved.read_text('utf8')
   click('Fiscal');t.wait_for_selector('#saveReport');print(t.inner_text('#message')[:160]);save('Baixar relatório','rel.txt');click('Fechar')
   for fmt,name in [('Projeto Astro','astro.zip'),('ZIP do site','site.zip'),('HTML','index.html'),('React','site.mjs'),('Next.js','page.mjs'),('Prévia para aprovação','preview.html')]:
@@ -194,43 +244,63 @@ with TemporaryDirectory() as tmp, sync_playwright() as w:
    assert z.testzip() is None and z.read('index.html')==(Path(tmp)/'index.html').read_bytes()
   t.set_input_files('#pick',dict(name='teste.html',mimeType='text/html',buffer=b'<h1>Oi</h1><script>alert(1)</script><img src="https://example.org/x"><p>Teste</p>'))
   click('Fechar');assert t.evaluate('p.blocks[0].title')=='Oi'
-  t.set_input_files('#pick',saved);t.wait_for_function("p.name==='Teste & Escola'")
+  t.set_input_files('#pick',saved);wait("p.name==='Teste & Escola'")
   assert t.evaluate('p.blocks.length')==6
   old=Path(tmp)/'legado.json'
   legacy=json.loads(saved.read_text('utf8'));legacy['version']=1;legacy['name']='Legado';old.write_text(json.dumps(legacy),'utf8')
   if old.exists():
-   t.set_input_files('#pick',old);t.wait_for_function("p.version===2 && p.name==="+json.dumps(json.loads(old.read_text('utf8'))['name']))
+   t.set_input_files('#pick',old);wait("p.version===2 && p.name==="+json.dumps(json.loads(old.read_text('utf8'))['name']))
   t.set_input_files('#pick',saved)
-  t.wait_for_function("p.name==='Teste & Escola' && pending===0")
+  wait("p.name==='Teste & Escola' && pending===0")
   t.wait_for_timeout(350)
   click('Dados')
-  full=save('Baixar backup completo','full.json')
-  rows=json.loads(full.read_text('utf8'))['rows']
-  print([x['kind'] for x in rows])
+  click('Backup deste cofre')
+  with t.expect_download() as dl:copyform()
+  full=Path(tmp)/'backup.arq';dl.value.save_as(full)
+  rows=t.evaluate("api('itens')")
+  assert b'SEGREDO INTERNO' not in full.read_bytes()
   assert set(x['kind'] for x in rows)=={'Projeto','Modelo','Versão','Bloco'}
-  t.once('dialog',lambda d:d.accept())
-  t.set_input_files('#backupInput',full)
+  t.set_input_files('#pick',full);t.wait_for_selector('#copyForm');copyform()
   t.wait_for_selector('#message h2:text("Biblioteca")')
   click('Fechar')
   assert t.evaluate("async()=> (await api('itens')).length")==2*len(rows)
-  t.once('dialog',lambda d:d.accept())
   click('Encerrar')
   assert proc.wait(timeout=12)==0
   proc,address=boot()
-  t.goto(address);ready()
+  t.goto(address);login();ready()
   assert t.evaluate("async()=> (await api('itens')).length")==2*len(rows)
-  assert t.input_value('#brand')=='Teste & Escola'
-  other=b.new_page();other.goto(address);other.wait_for_selector('main:not([inert])')
-  t.fill('#brand','Atualizado');t.locator('#brand').blur()
-  t.wait_for_function("pending===0")
-  other.fill('#brand','Desatualizado');other.locator('#brand').blur()
-  other.wait_for_function("failed")
-  other.close()
-  click('Dados');t.wait_for_selector('#historyList button');click('Fechar')
-  t.once('dialog',lambda d:d.accept());click('Encerrar')
+  assert t.evaluate("risks('senha=segredoTeste').warnings.length>0")
+  assert t.evaluate("risks('123.456.789-10').warnings.length>0")
+  assert t.evaluate("risks('data:image/webp;base64,AAAA').warnings.length>0")
+  assert t.evaluate("risks('<!-- privado -->').warnings.length>0")
+  assert t.evaluate("risks('file:///C:/users/teste').warnings.length>0")
+  t.evaluate("library()")
+  with t.expect_download() as dl:
+   t.evaluate("designOnly(records.findIndex(r=>r.data.client==='SEGREDO INTERNO'&&r.kind==='Projeto'),true)")
+  neutral=dl.value.path().read_bytes()
+  assert b'SEGREDO INTERNO' not in neutral and b'data:image' not in neutral and TELEFONE_TESTE.encode('ascii') not in neutral
+
+  t.evaluate("designOnly(records.findIndex(r=>r.data.client==='SEGREDO INTERNO'&&r.kind==='Projeto'))")
+  assert t.evaluate("!p.client&&!p.book&&!p.blocks.some(b=>b.photo||b.phone)")
+  t.evaluate("queue")
+  t.click('header button:text-is(\'Bloquear\')'.replace("'",'"'))
+  t.wait_for_selector('#login')
+  login('outra',True);ready()
+  assert t.evaluate("async()=> (await api('itens')).length===1")
+  assert t.evaluate("!JSON.stringify(p).includes('SEGREDO INTERNO')")
+  for db in (Path(command[-1]).parent/'Cofres').glob('*.sqlite3'):
+   assert b'SEGREDO INTERNO' not in db.read_bytes() and b'privado-teste-' not in db.read_bytes()
+  print('ISOLAMENTO OK')
+  t.evaluate("lastActivity=Date.now()-901000")
+  t.wait_for_selector('#login')
+  login('outra');ready()
+  print('BLOQUEIO OK')
+  from teste_estavel import verificar as verificar_estavel
+  verificar_estavel(t,click,ready,lambda:login('outra'),save)
+  click('Encerrar')
   assert proc.wait(timeout=12)==0
   t.goto((Path(tmp)/'index.html').as_uri())
-  assert t.locator('a').first.get_attribute('href')=='https://wa.me/0000-0000'
+  assert t.locator('a').first.get_attribute('href')==WHATSAPP_TESTE
   for width in [320,390,768,1280]:
    t.set_viewport_size({'width':width,'height':800});assert t.evaluate('document.documentElement.scrollWidth<=innerWidth')
   assert not errors and not requests,(errors,requests)
@@ -240,4 +310,5 @@ with TemporaryDirectory() as tmp, sync_playwright() as w:
   if proc.poll() is None:
    try:
     t.evaluate("api(\'encerrar\')");proc.wait(timeout=8)
-   except Exception:proc.terminate()
+   except Exception:
+    proc.terminate();proc.wait(timeout=8)
