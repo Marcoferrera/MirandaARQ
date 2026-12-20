@@ -164,7 +164,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as w:
   click('Modelos e versões');click('Guardar projeto atual');t.wait_for_function('records.some(r=>r.kind==="Modelo")');click('Versões');t.wait_for_selector('#message button.active:text-is("Versões")');click('Guardar projeto atual');t.wait_for_function('records.some(r=>r.kind==="Versão")');click('Fechar')
   t.wait_for_function("document.querySelector('#state').innerText.includes('salv')")
   t.reload();ready();assert t.input_value('#brand')=='Teste & Escola'
-  t.locator('#layers button').last.click();fill('phone','5511999999999')
+  t.locator('#layers button').last.click();fill('phone','0000-0000')
   saved=save('Salvar editável','site.json')
   assert 'data:image/webp' in saved.read_text('utf8')
   click('Fiscal');t.wait_for_selector('#saveReport');print(t.inner_text('#message')[:160]);save('Baixar relatório','rel.txt');click('Fechar')
@@ -230,7 +230,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as w:
   t.once('dialog',lambda d:d.accept());click('Encerrar')
   assert proc.wait(timeout=12)==0
   t.goto((Path(tmp)/'index.html').as_uri())
-  assert t.locator('a').first.get_attribute('href')=='https://wa.me/5511999999999'
+  assert t.locator('a').first.get_attribute('href')=='https://wa.me/0000-0000'
   for width in [320,390,768,1280]:
    t.set_viewport_size({'width':width,'height':800});assert t.evaluate('document.documentElement.scrollWidth<=innerWidth')
   assert not errors and not requests,(errors,requests)
