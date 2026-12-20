@@ -1,6 +1,6 @@
 # Próximos passos
 
-A prioridade é validar a candidata Desktop 2.1 RC3. Não há data de lançamento estável definida.
+A prioridade é validar a candidata Desktop 2.2 RC3. Antes de promover a versão estável, confira a instalação e a reabertura pelo menu Iniciar e a restauração de um cofre fictício em um perfil Windows isolado. A edição 2.1 permanece no histórico de lançamentos. Não há data de lançamento estável definida.
 
 | Prioridade | Trabalho | Critério de conclusão |
 | --- | --- | --- |
