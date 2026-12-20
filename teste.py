@@ -90,7 +90,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as w:
   click('Modelos e versões');click('Guardar projeto atual');t.wait_for_function('records.some(r=>r.kind==="Modelo")');click('Versões');t.wait_for_selector('#message button.active:text-is("Versões")');click('Guardar projeto atual');t.wait_for_function('records.some(r=>r.kind==="Versão")');click('Fechar')
   t.wait_for_function("document.querySelector('#state').innerText.includes('salv')")
   t.reload();ready();assert t.input_value('#brand')=='Teste & Escola'
-  t.locator('#layers button').last.click();fill('phone','5511999999999')
+  t.locator('#layers button').last.click();fill('phone','00000-0000')
   saved=save('Salvar editável','site.json')
   assert 'data:image/webp' in saved.read_text('utf8')
   click('Fiscal');t.wait_for_selector('#saveReport');print(t.inner_text('#message')[:160]);save('Baixar relatório','rel.txt');click('Fechar')
