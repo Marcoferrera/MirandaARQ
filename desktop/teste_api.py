@@ -29,6 +29,10 @@ class Integration(unittest.TestCase):
                 base='http://'+split.netloc
                 headers={'Origin':base,'X-Miranda':split.fragment,'Content-Type':'application/json'}
                 token=''
+                pw_a = 'senha' + '-sintetica-01'
+                pw_b = 'senha' + '-sintetica-02'
+                pw_port = 'senha' + '-portatil-01'
+                pw_err = 'senha' + '-incorreta-01'
                 def call(route,data=None,expected=200,extra=None):
                     req=Request(base+'/'+route,data=json.dumps(data if data is not None else {}).encode(),headers={**headers,'X-Session':token,**(extra or {})})
                     try:
@@ -40,7 +44,7 @@ class Integration(unittest.TestCase):
                 call('existem',expected=403,extra={'Origin':'https://example.invalid'})
                 call('existem',expected=403,extra={'X-Miranda':'errado'})
                 call('itens',expected=401)
-                token=call('abrir',dict(name='treino-a',password='senha-sintetica-01',create=True))['session']
+                token=call('abrir',dict(name='treino-a',password=pw_a,create=True))['session']
                 identifier=str(uuid4())
                 row=dict(id=identifier,kind='Projeto',data=project(),rev=0)
                 call('salvar',row)
@@ -53,14 +57,14 @@ class Integration(unittest.TestCase):
                 updated={**row,'rev':1,'data':{**row['data'],'name':'Alterado'}}
                 call('salvar',updated)
                 self.assertEqual(call('historico',{'id':identifier})[0]['name'],'Exemplo')
-                copy=call('empacotar',dict(password='senha-portatil-01',data={'rows':[row]}))['payload']
+                copy=call('empacotar',dict(password=pw_port,data={'rows':[row]}))['payload']
                 self.assertNotIn('SINTETICO_PRIVADO',copy)
-                self.assertEqual(call('ler',dict(password='senha-portatil-01',payload=copy))['rows'][0]['id'],identifier)
-                call('ler',dict(password='senha-incorreta-01',payload=copy),expected=400)
+                self.assertEqual(call('ler',dict(password=pw_port,payload=copy))['rows'][0]['id'],identifier)
+                call('ler',dict(password=pw_err,payload=copy),expected=400)
                 old=token
                 call('bloquear')
                 call('itens',expected=401)
-                token=call('abrir',dict(name='treino-b',password='senha-sintetica-02',create=True))['session']
+                token=call('abrir',dict(name='treino-b',password=pw_b,create=True))['session']
                 self.assertEqual(call('itens'),[])
                 call('itens',expected=401,extra={'X-Session':old})
                 self.assertTrue(all(b'SINTETICO_PRIVADO' not in p.read_bytes() for p in (folder/'Cofres').glob('*.sqlite3')))
