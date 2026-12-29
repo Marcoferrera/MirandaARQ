@@ -20,7 +20,7 @@ CASES = [
     ("p.blocks[1].body=''", "Preencha o conteúdo", 1),
     ("p.blocks[1].title=p.blocks[0].title", "Título repetido", 1),
     ("p.blocks[1].photo='data:image/webp;base64,AAAA'", "Descreva a foto", 1),
-    ("p.blocks[2].phone='123'", "Botão inativo", 2),
+    ("p.blocks[2].phone='0000-0000'", "Botão inativo", 2),
     ("p.blocks[1].link='https://example.org'", "Botão incompleto", 1),
     ("p.blocks.push(make('Portfólio'))", "foto autorizada", 3),
 ]
